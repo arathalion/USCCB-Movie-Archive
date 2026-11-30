@@ -1,5 +1,7 @@
 # CLAUDE.md
 
+`CONTEXT.md` maps tasks to files.
+
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
 ## What this is
