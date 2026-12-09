@@ -19,12 +19,28 @@ function ghHeaders(token) {
   };
 }
 
+// Which permission each call needs, so a 403 can say what to fix rather than
+// just relaying GitHub's opaque "Resource not accessible by personal access token".
+const NEEDS = [
+  [/^\/repos\/[^/]+\/[^/]+$/,            'Metadata: Read-only (and the token must list this repo under "Repository access")'],
+  [/\/git\/ref/,                          'Contents: Read and write'],
+  [/\/contents\//,                        'Contents: Read and write'],
+  [/\/pulls/,                             'Pull requests: Read and write'],
+];
+
 async function gh(token, path, init = {}) {
+  const method = init.method || 'GET';
   const res = await fetch(`${GH}${path}`, { ...init, headers: ghHeaders(token) });
   const body = await res.json().catch(() => null);
   if (!res.ok) {
     const msg = body?.message || `GitHub ${res.status}`;
-    throw new Error(`${msg}${body?.errors ? ` (${JSON.stringify(body.errors)})` : ''}`);
+    let detail = `${msg} — on ${method} ${path}`;
+    if (res.status === 403 || res.status === 404) {
+      const need = NEEDS.find(([re]) => re.test(path))?.[1];
+      if (need) detail += `. That call needs "${need}".`;
+    }
+    if (body?.errors) detail += ` ${JSON.stringify(body.errors)}`;
+    throw new Error(detail);
   }
   return body;
 }
